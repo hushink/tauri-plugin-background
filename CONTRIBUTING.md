@@ -29,6 +29,32 @@ Existing tests are the specification. Do not edit, weaken, or skip them without
 explicit maintainer approval. If a test appears wrong, explain the conflict and
 wait for agreement.
 
+## Examples
+
+```sh
+# Full Tauri integration (heartbeat task + status/log UI)
+pnpm --dir examples/tauri-app install
+pnpm --dir examples/tauri-app build
+cargo run --manifest-path examples/tauri-app/src-tauri/Cargo.toml
+
+# Process service: spawns itself in --child mode, streams logs, force-kills
+cargo run --example process_service --features process
+
+# In-process axum HTTP server with /health and /api
+cargo run --example http_service --features http
+
+# Hand-written Service + RunningService
+cargo run --example custom_service
+```
+
+A real Tauri `externalBin` sidecar demo lives in `examples/sidecar-app`:
+
+```sh
+examples/sidecar-app/prepare-sidecar.ps1   # Windows
+# examples/sidecar-app/prepare-sidecar.sh  # macOS/Linux
+cargo run --manifest-path examples/sidecar-app/src-tauri/Cargo.toml
+```
+
 ## Generated TypeScript bindings
 
 Rust types are exported by `ts-rs`:
@@ -90,6 +116,6 @@ version-alignment rules. Do not bump versions or publish manually.
 - [ ] `cargo test --all-features` passes.
 - [ ] `pnpm typecheck` and `pnpm build` pass for TypeScript changes.
 - [ ] Generated bindings are committed and free of unrelated diffs.
-- [ ] Public API changes are documented in the README and, when relevant, in
-      `docs/ARCHITECTURE.md`.
+- [ ] Public API changes are documented in the relevant `docs/` page (and in
+      the README when the landing page needs it).
 - [ ] Security-relevant changes are reflected in `SECURITY.md`.
