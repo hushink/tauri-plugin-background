@@ -397,6 +397,12 @@ impl ServiceManager {
             )
             .with_service_id(id));
         }
+        #[cfg(feature = "tracing")]
+        tracing::info!(
+            service = %id,
+            kind = %spec.service.meta().kind,
+            "service registered"
+        );
         let handle_spec = spec.clone();
         let (recovery_tx, recovery_rx) = mpsc::unbounded_channel();
         let actor = ServiceActor::new(

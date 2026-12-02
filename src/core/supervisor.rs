@@ -504,6 +504,8 @@ impl ServiceActor {
         self.lifecycle.set_metrics(info.metrics.clone());
         self.lifecycle.startup_healthy();
         self.execution = Execution::Running(run);
+        #[cfg(feature = "tracing")]
+        tracing::info!(service = %self.id, "service ready");
 
         if let Some(health) = &self.spec.health {
             self.health_tracker = Some(HealthTrackerState {
@@ -564,6 +566,8 @@ impl ServiceActor {
 
     async fn on_start_failed(&mut self, reason: RestartReason, error: BackgroundError) {
         self.execution = Execution::Idle;
+        #[cfg(feature = "tracing")]
+        tracing::warn!(service = %self.id, error = %error, "service start failed");
         self.early_exit = None;
 
         if self.pending_stop.is_some() {
@@ -658,6 +662,8 @@ impl ServiceActor {
             }
 
             self.lifecycle.finish_stop(exit.clone());
+            #[cfg(feature = "tracing")]
+            tracing::info!(service = %self.id, "service stopped");
             self.publish();
             self.events.emit(ServiceEvent::Exit {
                 id: self.id.clone(),
@@ -821,6 +827,13 @@ impl ServiceActor {
 
             self.lifecycle
                 .schedule_restart(next_attempt, next_restart_at, Some(error.clone()));
+            #[cfg(feature = "tracing")]
+            tracing::warn!(
+                service = %self.id,
+                attempt = next_attempt,
+                delay_ms = delay.as_millis() as u64,
+                "service restart scheduled"
+            );
             self.restart_deadline = Some(Instant::now() + delay);
             self.auto_recovery_pending = true;
             self.stable_deadline = None;
@@ -935,6 +948,8 @@ impl ServiceActor {
         self.clear_health_state();
         self.stable_deadline = None;
         self.restart_deadline = None;
+        #[cfg(feature = "tracing")]
+        tracing::info!(service = %self.id, "service stopped");
         self.publish();
         self.events.emit(ServiceEvent::Exit {
             id: self.id.clone(),

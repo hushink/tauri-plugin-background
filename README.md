@@ -50,6 +50,7 @@ shutdown, and force-kill semantics.
 | `grpc-client` | managed gRPC channel service (`grpc-client` kind) |
 | `websocket-client` | reconnecting WebSocket client service (`websocket-client` kind) |
 | `control` | authenticated loopback control server/client and `/metrics` |
+| `tracing` | structured lifecycle events via the `tracing` crate (no subscriber is installed) |
 
 Features are opt-in. `default = []`. MSRV is Rust **1.95**.
 
@@ -649,6 +650,13 @@ println!("{}", client.metrics_text().await?);
 Resource limits are explicit: `maxServices` (default 1024, registration beyond
 it fails with `LIMIT_EXCEEDED`), `maxConcurrentStarts`, `logCapacity`,
 `historyCapacity`, and the adapter queue capacities.
+
+## Tracing
+
+Enable the `tracing` feature to emit structured lifecycle events with a
+`service` field: `service registered`, `service ready`, `service failed`,
+`service restart scheduled`, and `service stopped`. The plugin does not install
+a subscriber; configure one in the host application.
 
 ## Enable / disable persistence
 

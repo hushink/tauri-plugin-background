@@ -59,6 +59,7 @@ supervisor 统一负责 preflight、启动就绪、存活探针、自动重启/�
 | `grpc-client` | 托管 gRPC channel 服务（`grpc-client` kind） |
 | `websocket-client` | 自动重连 WebSocket 客户端服务（`websocket-client` kind） |
 | `control` | 带 token 的本地回环控制服务/客户端与 `/metrics` |
+| `tracing` | 通过 `tracing` crate 输出带 `service` 字段的结构化生命周期事件（不安装 subscriber） |
 
 默认 `default = []`，按需开启。MSRV 为 Rust **1.95**。
 
@@ -640,6 +641,13 @@ println!("{}", client.metrics_text().await?);
 
 资源上限是显式的：`maxServices`（默认 1024，超出注册返回 `LIMIT_EXCEEDED`）、
 `maxConcurrentStarts`、`logCapacity`、`historyCapacity`，以及各适配器的队列容量。
+
+## tracing
+
+启用 `tracing` feature 后，插件会输出带 `service` 字段的结构化生命周期事件：
+`service registered`、`service ready`、`service failed`、
+`service restart scheduled`、`service stopped`。插件不会安装 subscriber，
+由宿主应用自行配置。
 
 ## enable / disable 持久化
 

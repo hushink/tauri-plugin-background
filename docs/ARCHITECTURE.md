@@ -93,6 +93,8 @@ Design rules:
   periodically.
 - Log timestamps are strictly increasing per service so a millisecond cursor
   cannot skip same-millisecond lines.
+- With the optional `tracing` feature, lifecycle transitions are also emitted
+  as structured `tracing` events. The library never installs a subscriber.
 
 ## Persistence
 
