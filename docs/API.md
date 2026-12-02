@@ -2,7 +2,7 @@
 
 The Tauri layer is a thin adapter over `ServiceManager`. Rust callers can use
 the plugin handle or the manager directly; the frontend uses Tauri commands and
-events.
+events. For a task-oriented walkthrough, see the [Usage guide](USAGE.md).
 
 ## Plugin setup
 

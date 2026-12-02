@@ -21,6 +21,7 @@ shutdown, and force-kill semantics.
 
 ## Documentation
 
+- [Usage guide](docs/USAGE.md) — end-to-end walkthrough with complete examples
 - [Architecture](docs/ARCHITECTURE.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [Adapters](docs/ADAPTERS.md)

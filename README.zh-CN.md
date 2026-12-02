@@ -18,6 +18,7 @@ API 管理外部进程（sidecar）、进程内异步任务、进程内 HTTP ser
 
 ## 文档
 
+- [使用指南](docs/USAGE.md)：从零搭建、完整代码示例与常见场景
 - [架构](docs/ARCHITECTURE.md)
 - [配置](docs/CONFIGURATION.md)
 - [适配器](docs/ADAPTERS.md)
