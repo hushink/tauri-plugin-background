@@ -69,6 +69,7 @@ The workflow includes:
 - `cargo deny`,
 - sidecar and example app builds,
 - a feature-combination matrix,
+- `cargo nextest` and `cargo llvm-cov` coverage on Linux,
 - `cargo-semver-checks` against the PR base branch (informational until the
   first crates.io release establishes a baseline).
 
