@@ -73,6 +73,9 @@ The workflow includes:
 - `cargo-semver-checks` against the PR base branch (informational until the
   first crates.io release establishes a baseline).
 
+All GitHub Actions are pinned to commit SHAs with a `# vN` comment. Update the
+pin and the comment together when upgrading an action.
+
 ## Releasing
 
 Releases are automated with [release-plz](https://release-plz.dev). See
