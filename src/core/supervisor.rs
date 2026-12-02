@@ -73,6 +73,30 @@ struct RunTask {
     _join: JoinHandle<()>,
 }
 
+/// Mutually exclusive part of a service run: no service can be starting and
+/// running at the same time.
+enum Execution {
+    Idle,
+    Starting(StartTask),
+    Running(RunTask),
+}
+
+impl Execution {
+    fn start_task(&self) -> Option<&StartTask> {
+        match self {
+            Self::Starting(task) => Some(task),
+            _ => None,
+        }
+    }
+
+    fn run(&self) -> Option<&RunTask> {
+        match self {
+            Self::Running(run) => Some(run),
+            _ => None,
+        }
+    }
+}
+
 impl RunTask {
     async fn stop(&self, mode: StopMode) {
         let _ = self.stop_tx.send(mode).await;
@@ -113,8 +137,7 @@ pub(crate) struct ServiceActor {
     internal_tx: mpsc::UnboundedSender<InternalEvent>,
     internal_rx: mpsc::UnboundedReceiver<InternalEvent>,
     semaphore: Arc<Semaphore>,
-    run: Option<RunTask>,
-    start_task: Option<StartTask>,
+    execution: Execution,
     pending_start: Option<StartReply>,
     pending_restart: Option<StartReply>,
     pending_stop: Option<StopReply>,
@@ -171,8 +194,7 @@ impl ServiceActor {
             internal_tx,
             internal_rx,
             semaphore,
-            run: None,
-            start_task: None,
+            execution: Execution::Idle,
             pending_start: None,
             pending_restart: None,
             pending_stop: None,
@@ -231,7 +253,7 @@ impl ServiceActor {
 
     fn handle_metrics(&mut self, reply: MetricsReply) {
         let snapshot = self.snapshot();
-        let runtime = self.run.as_ref().and_then(RunTask::metrics);
+        let runtime = self.execution.run().and_then(RunTask::metrics);
         let metrics = ServiceMetrics {
             id: self.id.clone(),
             phase: snapshot.phase,
@@ -283,12 +305,10 @@ impl ServiceActor {
                 self.auto_recovery_pending = false;
                 self.cancel_start(true);
 
-                if self.start_task.is_none() {
-                    if let Some(run) = &self.run {
-                        run.stop(StopMode::Graceful).await;
-                    } else {
-                        self.finish_stop_immediate(ExitReason::Manual);
-                    }
+                if matches!(&self.execution, Execution::Idle) {
+                    self.finish_stop_immediate(ExitReason::Manual);
+                } else if let Execution::Running(run) = &self.execution {
+                    run.stop(StopMode::Graceful).await;
                 }
 
                 self.publish();
@@ -319,20 +339,18 @@ impl ServiceActor {
             self.lifecycle.note_restart();
         }
 
-        if self.start_task.is_some() {
+        if matches!(&self.execution, Execution::Starting(_)) {
             self.pending_restart = Some(reply);
             self.cancel_start(true);
             self.publish();
             return;
         }
 
-        if self.run.is_some() {
+        if let Execution::Running(run) = &self.execution {
             self.pending_restart = Some(reply);
             self.lifecycle.begin_stop();
             self.restart_deadline = None;
-            if let Some(run) = &self.run {
-                run.stop(StopMode::Graceful).await;
-            }
+            run.stop(StopMode::Graceful).await;
             self.publish();
             return;
         }
@@ -379,12 +397,10 @@ impl ServiceActor {
                 self.auto_recovery_pending = false;
                 self.cancel_start(true);
 
-                if self.start_task.is_none() {
-                    if let Some(run) = &self.run {
-                        run.stop(StopMode::Force).await;
-                    } else {
-                        self.finish_stop_immediate(ExitReason::Killed);
-                    }
+                if matches!(&self.execution, Execution::Idle) {
+                    self.finish_stop_immediate(ExitReason::Killed);
+                } else if let Execution::Running(run) = &self.execution {
+                    run.stop(StopMode::Force).await;
                 }
 
                 self.publish();
@@ -393,7 +409,7 @@ impl ServiceActor {
     }
 
     fn cancel_start(&mut self, fail_pending_start: bool) {
-        if let Some(task) = &self.start_task {
+        if let Some(task) = self.execution.start_task() {
             task.cancel.cancel();
         }
         if fail_pending_start && let Some(reply) = self.pending_start.take() {
@@ -414,7 +430,7 @@ impl ServiceActor {
             cancel.clone(),
             self.semaphore.clone(),
         );
-        self.start_task = Some(StartTask {
+        self.execution = Execution::Starting(StartTask {
             cancel,
             _join: join,
         });
@@ -445,7 +461,7 @@ impl ServiceActor {
     }
 
     async fn on_start_ready(&mut self, run: RunTask, info: RunningInfo, started_at_ms: u64) {
-        self.start_task = None;
+        self.execution = Execution::Idle;
 
         if self.lifecycle.phase() != ServicePhase::Starting {
             run.stop(StopMode::Force).await;
@@ -453,8 +469,8 @@ impl ServiceActor {
         }
 
         if self.pending_stop.is_some() || self.pending_kill.is_some() {
-            self.run = Some(run);
-            if let Some(run) = &self.run {
+            self.execution = Execution::Running(run);
+            if let Some(run) = self.execution.run() {
                 run.stop(StopMode::Force).await;
             }
             self.publish();
@@ -487,7 +503,7 @@ impl ServiceActor {
         self.lifecycle.launch_succeeded(info.pid, started_at_ms);
         self.lifecycle.set_metrics(info.metrics.clone());
         self.lifecycle.startup_healthy();
-        self.run = Some(run);
+        self.execution = Execution::Running(run);
 
         if let Some(health) = &self.spec.health {
             self.health_tracker = Some(HealthTrackerState {
@@ -547,7 +563,7 @@ impl ServiceActor {
     }
 
     async fn on_start_failed(&mut self, reason: RestartReason, error: BackgroundError) {
-        self.start_task = None;
+        self.execution = Execution::Idle;
         self.early_exit = None;
 
         if self.pending_stop.is_some() {
@@ -573,7 +589,7 @@ impl ServiceActor {
     }
 
     async fn on_start_cancelled(&mut self) {
-        self.start_task = None;
+        self.execution = Execution::Idle;
         self.early_exit = None;
 
         if self.pending_stop.is_some() {
@@ -602,7 +618,7 @@ impl ServiceActor {
     }
 
     async fn on_run_exited(&mut self, exit: ServiceExit) {
-        self.run = None;
+        self.execution = Execution::Idle;
 
         if self.lifecycle.phase() == ServicePhase::Starting {
             self.early_exit = Some(exit);
@@ -686,7 +702,7 @@ impl ServiceActor {
     }
 
     fn on_run_stop_failed(&mut self, error: BackgroundError) {
-        self.run = None;
+        self.execution = Execution::Idle;
         self.lifecycle.force_stop_failed(error.clone());
         self.publish();
 
@@ -758,7 +774,7 @@ impl ServiceActor {
                 self.lifecycle.begin_stop();
                 self.health_deadline = None;
                 self.health_in_flight = false;
-                if let Some(run) = &self.run {
+                if let Some(run) = self.execution.run() {
                     run.stop(StopMode::Graceful).await;
                 }
                 self.publish();
@@ -849,7 +865,7 @@ impl ServiceActor {
             return;
         }
 
-        let (Some(health), Some(run)) = (&self.spec.health, &self.run) else {
+        let (Some(health), Some(run)) = (&self.spec.health, self.execution.run()) else {
             self.health_deadline = None;
             return;
         };
@@ -985,10 +1001,10 @@ impl ServiceActor {
 
 impl Drop for ServiceActor {
     fn drop(&mut self) {
-        if let Some(task) = &self.start_task {
+        if let Some(task) = self.execution.start_task() {
             task.cancel.cancel();
         }
-        if let Some(run) = &self.run {
+        if let Some(run) = self.execution.run() {
             let _ = run.stop_tx.try_send(StopMode::Force);
         }
     }
