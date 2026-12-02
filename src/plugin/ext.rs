@@ -73,6 +73,15 @@ impl<R: Runtime> Background<R> {
         self.manager.status(id).await
     }
 
+    /// Returns the current readiness status. Without a dedicated readiness
+    /// probe this mirrors the liveness health.
+    pub async fn readiness(
+        &self,
+        id: &str,
+    ) -> Result<crate::core::state::HealthStatus, BackgroundError> {
+        self.manager.readiness(id).await
+    }
+
     pub async fn list(&self) -> Vec<ServiceSnapshot> {
         self.manager.list().await
     }

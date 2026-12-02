@@ -83,6 +83,7 @@ impl<R: Runtime> BackgroundBuilder<R> {
                 commands::restart,
                 commands::kill,
                 commands::status,
+                commands::readiness,
                 commands::list,
                 commands::stop_all,
                 commands::create,

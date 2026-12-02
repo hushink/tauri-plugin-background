@@ -4,6 +4,7 @@ const COMMANDS: &[&str] = &[
     "restart",
     "kill",
     "status",
+    "readiness",
     "list",
     "stop_all",
     "create",

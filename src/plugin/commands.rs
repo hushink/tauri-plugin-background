@@ -10,7 +10,7 @@ use crate::core::logs::ServiceLog;
 use crate::core::manager::StopAllResult;
 use crate::core::metrics::ServiceMetrics;
 use crate::core::service::ServiceId;
-use crate::core::state::{CommandResult, ServiceSnapshot, StartOutcome, StopOutcome};
+use crate::core::state::{CommandResult, HealthStatus, ServiceSnapshot, StartOutcome, StopOutcome};
 use crate::plugin::ext::Background;
 use crate::plugin::scope::{ServiceScope, ensure_scope, scope_permits};
 
@@ -67,6 +67,17 @@ pub(crate) async fn status<R: Runtime>(
 ) -> Result<ServiceSnapshot, BackgroundError> {
     ensure_scope(&scope, &id)?;
     background.status(&id).await
+}
+
+#[tauri::command]
+pub(crate) async fn readiness<R: Runtime>(
+    _app: AppHandle<R>,
+    background: State<'_, Background<R>>,
+    scope: CommandScope<ServiceScope>,
+    id: String,
+) -> Result<HealthStatus, BackgroundError> {
+    ensure_scope(&scope, &id)?;
+    background.readiness(&id).await
 }
 
 #[tauri::command]

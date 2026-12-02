@@ -6,6 +6,7 @@ Default permissions for the background service manager
 
 - `allow-list`
 - `allow-status`
+- `allow-readiness`
 - `allow-start`
 - `allow-stop`
 - `allow-restart`
@@ -282,6 +283,32 @@ Enables the metrics command without any pre-configured scope.
 <td>
 
 Denies the metrics command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`background:allow-readiness`
+
+</td>
+<td>
+
+Enables the readiness command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`background:deny-readiness`
+
+</td>
+<td>
+
+Denies the readiness command without any pre-configured scope.
 
 </td>
 </tr>

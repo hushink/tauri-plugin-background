@@ -869,6 +869,15 @@ impl ServiceManager {
         }
     }
 
+    /// Returns the current readiness status for a registered service.
+    ///
+    /// Without a dedicated readiness probe this mirrors the liveness health.
+    pub async fn readiness(&self, id: &str) -> Result<HealthStatus, BackgroundError> {
+        let service_id = ServiceId::new(id);
+        let (_, readiness, _) = self.service_watches(&service_id).await?;
+        Ok(*readiness.borrow())
+    }
+
     pub async fn status(&self, id: &str) -> Result<ServiceSnapshot, BackgroundError> {
         let service_id = ServiceId::new(id);
         let services = self.inner.services.read().await;

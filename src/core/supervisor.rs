@@ -763,6 +763,12 @@ impl ServiceActor {
         {
             self.readiness = current;
             let _ = self.readiness_tx.send_replace(current);
+            self.events.emit(ServiceEvent::Readiness {
+                id: self.id.clone(),
+                readiness: current,
+                message: report.message.clone(),
+                checked_at: report.checked_at,
+            });
         }
 
         if current == HealthStatus::Unhealthy
@@ -812,6 +818,12 @@ impl ServiceActor {
         if current != previous {
             self.readiness = current;
             let _ = self.readiness_tx.send_replace(current);
+            self.events.emit(ServiceEvent::Readiness {
+                id: self.id.clone(),
+                readiness: current,
+                message: report.message.clone(),
+                checked_at: report.checked_at,
+            });
         }
     }
 

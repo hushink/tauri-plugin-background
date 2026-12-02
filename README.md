@@ -124,9 +124,9 @@ Add the plugin to your capability:
 }
 ```
 
-`background:default` allows read-only visibility (`list`, `status`, `logs`,
-`metrics`, `history`, `state`, `states`, `shared_services`, `shared_service`)
-plus `start`, `stop`, and `restart`. Destructive, dynamic, or payload-changing
+`background:default` allows read-only visibility (`list`, `status`,
+`readiness`, `logs`, `metrics`, `history`, `state`, `states`,
+`shared_services`, `shared_service`) plus `start`, `stop`, and `restart`. Destructive, dynamic, or payload-changing
 operations are separate:
 
 - `background:allow-kill`
@@ -944,7 +944,8 @@ features have no effect unless enabled/used.
 Within `health`, `probe` is the liveness probe and the default for startup and
 readiness. Set `startupProbe` to use a different check while starting, and
 `readinessProbe` to gate `healthyDependencies` independently. Readiness only
-controls dependent starts; it never restarts the service.
+controls dependent starts; it never restarts the service. Observe it with
+`getServiceReadiness(id)` or the `background://readiness` event.
 
 ## Additional preflight checks
 
@@ -1084,6 +1085,7 @@ async fn infer_typed(
 | `plugin:background\|restart` | `{ id }` | `{ outcome, snapshot }` |
 | `plugin:background\|kill` | `{ id }` | `{ outcome, snapshot }` |
 | `plugin:background\|status` | `{ id }` | `ServiceSnapshot` |
+| `plugin:background\|readiness` | `{ id }` | `HealthStatus` |
 | `plugin:background\|list` | — | `ServiceSnapshot[]` |
 | `plugin:background\|stop_all` | — | `StopAllResult[]` |
 | `plugin:background\|create` | `{ id, kind, config }` | `ServiceSnapshot` |
@@ -1108,6 +1110,7 @@ async fn infer_typed(
 |---|---|
 | `background://status` | `{ snapshot }` |
 | `background://health` | `{ id, health, message?, checkedAt }` |
+| `background://readiness` | `{ id, readiness, message?, checkedAt }` |
 | `background://log` | `{ id, stream, line, timestamp }` or `{ id, dropped, timestamp }` |
 | `background://log-batch` | `{ entries: [{ id, stream, line, timestamp }], dropped? }` when `logBatchMs > 0` |
 | `background://restart` | `{ id, attempt, delayMs, nextRestartAt, reason }` |

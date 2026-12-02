@@ -6,8 +6,10 @@ import type {
   ConfigReloadPayload,
   ExitPayload,
   HealthPayload,
+  HealthStatus,
   LogBatchPayload,
   LogStream,
+  ReadinessPayload,
   RestartPayload,
   ServiceAuditEntry,
   ServiceConfig,
@@ -45,6 +47,14 @@ export async function killService(id: ServiceId): Promise<CommandResult<StopOutc
 
 export async function getServiceStatus(id: ServiceId): Promise<ServiceSnapshot> {
   return invoke<ServiceSnapshot>(`${PLUGIN}|status`, { id })
+}
+
+/**
+ * Returns the current readiness status. Without a dedicated readiness probe
+ * this mirrors the liveness health.
+ */
+export async function getServiceReadiness(id: ServiceId): Promise<HealthStatus> {
+  return invoke<HealthStatus>(`${PLUGIN}|readiness`, { id })
 }
 
 export async function listServices(): Promise<ServiceSnapshot[]> {
@@ -181,6 +191,15 @@ export function onServiceHealth(
   handler: (payload: HealthPayload) => void
 ): Promise<UnlistenFn> {
   return listen<HealthPayload>('background://health', (event) => handler(event.payload))
+}
+
+/** Emitted when a service's readiness status changes. */
+export function onServiceReadiness(
+  handler: (payload: ReadinessPayload) => void
+): Promise<UnlistenFn> {
+  return listen<ReadinessPayload>('background://readiness', (event) =>
+    handler(event.payload)
+  )
 }
 
 export function onServiceLog(

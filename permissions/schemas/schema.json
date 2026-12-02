@@ -415,6 +415,18 @@
           "markdownDescription": "Denies the metrics command without any pre-configured scope."
         },
         {
+          "description": "Enables the readiness command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-readiness",
+          "markdownDescription": "Enables the readiness command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the readiness command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-readiness",
+          "markdownDescription": "Denies the readiness command without any pre-configured scope."
+        },
+        {
           "description": "Enables the reload command without any pre-configured scope.",
           "type": "string",
           "const": "allow-reload",
@@ -559,10 +571,10 @@
           "markdownDescription": "Denies the stop_all command without any pre-configured scope."
         },
         {
-          "description": "Default permissions for the background service manager\n#### This default permission set includes:\n\n- `allow-list`\n- `allow-status`\n- `allow-start`\n- `allow-stop`\n- `allow-restart`\n- `allow-logs`\n- `allow-metrics`\n- `allow-history`\n- `allow-state`\n- `allow-states`\n- `allow-shared-services`\n- `allow-shared-service`",
+          "description": "Default permissions for the background service manager\n#### This default permission set includes:\n\n- `allow-list`\n- `allow-status`\n- `allow-readiness`\n- `allow-start`\n- `allow-stop`\n- `allow-restart`\n- `allow-logs`\n- `allow-metrics`\n- `allow-history`\n- `allow-state`\n- `allow-states`\n- `allow-shared-services`\n- `allow-shared-service`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Default permissions for the background service manager\n#### This default permission set includes:\n\n- `allow-list`\n- `allow-status`\n- `allow-start`\n- `allow-stop`\n- `allow-restart`\n- `allow-logs`\n- `allow-metrics`\n- `allow-history`\n- `allow-state`\n- `allow-states`\n- `allow-shared-services`\n- `allow-shared-service`"
+          "markdownDescription": "Default permissions for the background service manager\n#### This default permission set includes:\n\n- `allow-list`\n- `allow-status`\n- `allow-readiness`\n- `allow-start`\n- `allow-stop`\n- `allow-restart`\n- `allow-logs`\n- `allow-metrics`\n- `allow-history`\n- `allow-state`\n- `allow-states`\n- `allow-shared-services`\n- `allow-shared-service`"
         }
       ]
     }

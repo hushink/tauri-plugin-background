@@ -43,6 +43,19 @@ struct HealthPayload {
 #[cfg_attr(test, ts(export, export_to = "guest-js/src/bindings/"))]
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+struct ReadinessPayload {
+    id: ServiceId,
+    readiness: HealthStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    message: Option<String>,
+    #[cfg_attr(test, ts(type = "number"))]
+    checked_at: u64,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(export, export_to = "guest-js/src/bindings/"))]
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct LogPayload {
     id: ServiceId,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -391,6 +404,22 @@ fn emit_event<R: Runtime>(app: &AppHandle<R>, event: ServiceEvent) {
                 HealthPayload {
                     id,
                     health,
+                    message,
+                    checked_at,
+                },
+            );
+        }
+        ServiceEvent::Readiness {
+            id,
+            readiness,
+            message,
+            checked_at,
+        } => {
+            let _ = app.emit(
+                "background://readiness",
+                ReadinessPayload {
+                    id,
+                    readiness,
                     message,
                     checked_at,
                 },

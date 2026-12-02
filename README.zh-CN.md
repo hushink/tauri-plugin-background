@@ -134,8 +134,9 @@ capability 中加入：
 }
 ```
 
-`background:default` 包含 `list` / `status` / `start` / `stop` / `restart`，以及
-只读的 `logs` / `metrics` / `history` / `state` / `states` / 共享服务查询。
+`background:default` 包含 `list` / `status` / `readiness` / `start` / `stop` /
+`restart`，以及只读的 `logs` / `metrics` / `history` / `state` / `states` /
+共享服务查询。
 以下权限需要单独添加：
 
 - `background:allow-kill`
@@ -896,7 +897,8 @@ client.send_text(r#"{"ping":true}"#).await?;
 
 在 `health` 中，`probe` 是 liveness 探针，也是 startup/readiness 的默认值。
 `startupProbe` 可单独控制启动门禁；`readinessProbe` 可独立门控
-`healthyDependencies`。readiness 只影响依赖方启动，不会触发服务重启。
+`healthyDependencies`。readiness 只影响依赖方启动，不会触发服务重启。可通过
+`getServiceReadiness(id)` 查询，或监听 `background://readiness` 事件。
 
 ## 内置 preflight 与健康检查
 
@@ -1039,6 +1041,7 @@ async fn infer_typed(
 | `plugin:background\|restart` | `{ id }` | `{ outcome, snapshot }` |
 | `plugin:background\|kill` | `{ id }` | `{ outcome, snapshot }` |
 | `plugin:background\|status` | `{ id }` | `ServiceSnapshot` |
+| `plugin:background\|readiness` | `{ id }` | `HealthStatus` |
 | `plugin:background\|list` | — | `ServiceSnapshot[]` |
 | `plugin:background\|stop_all` | — | `StopAllResult[]` |
 | `plugin:background\|create` | `{ id, kind, config }` | `ServiceSnapshot` |
@@ -1063,6 +1066,7 @@ async fn infer_typed(
 |---|---|
 | `background://status` | `{ snapshot }` |
 | `background://health` | `{ id, health, message?, checkedAt }` |
+| `background://readiness` | `{ id, readiness, message?, checkedAt }` |
 | `background://log` | `{ id, stream, line, timestamp }` 或 `{ id, dropped, timestamp }` |
 | `background://log-batch` | `logBatchMs > 0` 时 `{ entries: [{ id, stream, line, timestamp }], dropped? }` |
 | `background://restart` | `{ id, attempt, delayMs, nextRestartAt, reason }` |

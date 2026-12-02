@@ -37,6 +37,15 @@ pub enum ServiceEvent {
         #[cfg_attr(test, ts(type = "number"))]
         checked_at: u64,
     },
+    Readiness {
+        id: ServiceId,
+        readiness: HealthStatus,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        message: Option<String>,
+        #[serde(rename = "checkedAt")]
+        #[cfg_attr(test, ts(type = "number"))]
+        checked_at: u64,
+    },
     Log {
         id: ServiceId,
         stream: LogStream,

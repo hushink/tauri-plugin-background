@@ -3,6 +3,7 @@ description = "Default permissions for the background service manager"
 permissions = [
   "allow-list",
   "allow-status",
+  "allow-readiness",
   "allow-start",
   "allow-stop",
   "allow-restart",

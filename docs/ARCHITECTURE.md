@@ -149,5 +149,7 @@ Known limitations / planned work:
 - `HealthSpec` supports optional startup and readiness probes, but liveness and
   readiness still share one timing/policy and the public snapshot exposes only
   the liveness health.
+- Readiness transitions are exposed as `background://readiness` events and the
+  `readiness` command; the snapshot itself still exposes only liveness health.
 - Health ticks are already coalesced, but a general snapshot diff (beyond
-  health) and richer tracing integration remain future work.
+  health) remains future work.

@@ -98,7 +98,9 @@ impl ServiceAuditEntry {
                     will_restart: *will_restart,
                 },
             }),
-            ServiceEvent::Log { .. } | ServiceEvent::LogDropped { .. } => None,
+            ServiceEvent::Readiness { .. }
+            | ServiceEvent::Log { .. }
+            | ServiceEvent::LogDropped { .. } => None,
         }
     }
 }
