@@ -1,0 +1,76 @@
+{
+  "productName": "background-sidecar-example",
+  "version": "0.1.0",
+  "identifier": "com.tauri.background.sidecar",
+  "build": {
+    "frontendDist": "../../shared-web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "security": {
+      "csp": null
+    },
+    "windows": [
+      {
+        "title": "Background sidecar",
+        "width": 900,
+        "height": 720,
+        "resizable": true
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "externalBin": [
+      "binaries/background-sidecar"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "background": {
+      "maxConcurrentStarts": 4,
+      "shutdownTimeoutMs": 10000,
+      "services": [
+        {
+          "id": "sidecar",
+          "kind": "process",
+          "name": "Background sidecar",
+          "description": "External binary resolved through Tauri externalBin",
+          "tags": ["example", "sidecar"],
+          "autoStart": true,
+          "config": {
+            "program": "background-sidecar",
+            "sidecar": true,
+            "args": ["--demo"],
+            "captureLogs": true,
+            "hidden": true,
+            "killTree": true,
+            "graceful": { "type": "stdinClose" }
+          },
+          "health": {
+            "probe": { "type": "processAlive" },
+            "startupTimeoutMs": 5000,
+            "intervalMs": 2000,
+            "timeoutMs": 1000
+          },
+          "restart": {
+            "policy": "onFailure",
+            "maxAttempts": 3,
+            "initialDelayMs": 500
+          },
+          "shutdown": {
+            "gracefulTimeoutMs": 2000,
+            "forceTimeoutMs": 1000
+          }
+        }
+      ]
+    }
+  }
+}

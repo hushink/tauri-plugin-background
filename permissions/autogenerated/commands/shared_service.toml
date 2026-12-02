@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-shared-service"
+description = "Enables the shared_service command without any pre-configured scope."
+commands.allow = ["shared_service"]
+
+[[permission]]
+identifier = "deny-shared-service"
+description = "Denies the shared_service command without any pre-configured scope."
+commands.deny = ["shared_service"]

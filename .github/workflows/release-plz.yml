@@ -1,0 +1,368 @@
+name: Release-plz
+
+on:
+  push:
+    branches:
+      - "**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-plz-release:
+    name: release-plz release (crates.io)
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write
+      pull-requests: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Resolve crates.io release state
+        id: state
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')"
+          if [[ -z "${version}" ]]; then
+            echo "::error::Could not read the Cargo.toml version."
+            exit 1
+          fi
+
+          crate_status="$(curl -sSL -o /dev/null -w '%{http_code}' \
+            -A "tauri-plugin-background-release (https://github.com/${GITHUB_REPOSITORY})" \
+            "https://crates.io/api/v1/crates/tauri-plugin-background")"
+          version_status="$(curl -sSL -o /dev/null -w '%{http_code}' \
+            -A "tauri-plugin-background-release (https://github.com/${GITHUB_REPOSITORY})" \
+            "https://crates.io/api/v1/crates/tauri-plugin-background/${version}")"
+
+          case "${crate_status}" in
+            200) echo "crate_exists=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "crate_exists=false" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error::crates.io returned HTTP ${crate_status} while checking the crate."
+              exit 1
+              ;;
+          esac
+          case "${version_status}" in
+            200)
+              echo "version_published=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::tauri-plugin-background ${version} is already on crates.io; release-plz will not be invoked."
+              ;;
+            404) echo "version_published=false" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error::crates.io returned HTTP ${version_status} while checking ${version}."
+              exit 1
+              ;;
+          esac
+
+      - name: release-plz release with bootstrap token
+        if: ${{ steps.state.outputs.version_published != 'true' && steps.state.outputs.crate_exists != 'true' }}
+        uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+        with:
+          command: release
+          version: "0.4.3"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
+      - name: release-plz release with crates.io trusted publishing
+        if: ${{ steps.state.outputs.version_published != 'true' && steps.state.outputs.crate_exists == 'true' }}
+        uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+        with:
+          command: release
+          version: "0.4.3"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # No CARGO_REGISTRY_TOKEN: release-plz exchanges the OIDC token.
+
+  release-plz-pr:
+    name: release-plz PR
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: release-plz-pr-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run release-plz
+        id: release-plz
+        uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+        with:
+          command: release-pr
+          version: "0.4.3"
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Align package.json on the release PR
+        shell: bash
+        env:
+          PR: ${{ steps.release-plz.outputs.pr }}
+          GH_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          head_branch=""
+          if [[ -n "${PR:-}" && "${PR}" != "null" ]]; then
+            head_branch="$(jq -r '.head_branch // empty' <<< "${PR}")"
+          fi
+          if [[ -z "${head_branch}" ]]; then
+            # The output can be empty when an existing PR was only updated.
+            head_branch="$(gh pr list --state open --json headRefName \
+              --jq '.[] | select(.headRefName | startswith("release-plz-")) | .headRefName' \
+              | head -n1)"
+          fi
+          if [[ -z "${head_branch}" ]]; then
+            echo "::notice::No open release-plz PR to sync."
+            exit 0
+          fi
+
+          # release-plz may leave its generated changes in the working tree.
+          git reset --hard HEAD
+          git fetch --force origin \
+            "refs/heads/${head_branch}:refs/remotes/origin/${head_branch}"
+          git checkout -B "${head_branch}" "refs/remotes/origin/${head_branch}"
+
+          version="$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name == "tauri-plugin-background") | .version')"
+          if [[ -z "${version}" ]]; then
+            echo "::error::Could not read the release version from Cargo.toml on ${head_branch}."
+            exit 1
+          fi
+
+          current="$(jq -r '.version' package.json)"
+          if [[ "${current}" == "${version}" ]]; then
+            echo "::notice::package.json already matches v${version} on ${head_branch}."
+            exit 0
+          fi
+
+          jq --arg version "${version}" '.version = $version' package.json > package.json.tmp
+          mv package.json.tmp package.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          git commit -m "chore(npm): align package.json with v${version}"
+          git push origin "HEAD:refs/heads/${head_branch}"
+          echo "::notice::Synced package.json to v${version} on ${head_branch}."
+
+  publish-npm:
+    name: Publish npm from the release-plz tag
+    needs: release-plz-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: npm-release-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve the release-plz version and tag
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')"
+          if [[ -z "${version}" ]]; then
+            echo "::error::Could not read the Cargo.toml version."
+            exit 1
+          fi
+          tag="v${version}"
+
+          git fetch --force --tags origin
+          if ! git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+            echo "::error::Tag ${tag} does not exist. release-plz did not complete the Rust release."
+            exit 1
+          fi
+
+          status=""
+          for attempt in $(seq 1 10); do
+            status="$(curl -sSL -o /dev/null -w '%{http_code}' \
+              -A "tauri-plugin-background-release (https://github.com/${GITHUB_REPOSITORY})" \
+              "https://crates.io/api/v1/crates/tauri-plugin-background/${version}")"
+            if [[ "${status}" == "200" ]]; then
+              break
+            fi
+            sleep 3
+          done
+          if [[ "${status}" != "200" ]]; then
+            echo "::error::crates.io does not have tauri-plugin-background ${version} (HTTP ${status}); refusing to publish npm from an unpublished Rust version."
+            exit 1
+          fi
+
+          git checkout --detach "${tag}"
+          npm_version="$(jq -r '.version' package.json)"
+          if [[ "${npm_version}" != "${version}" ]]; then
+            echo "::error::package.json on ${tag} is '${npm_version}', but release-plz published '${version}'. Refusing to publish a mismatched npm version."
+            exit 1
+          fi
+
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "::notice::Publishing npm ${version} from release-plz tag ${tag}."
+
+      - name: Check npm for an existing version
+        id: exists
+        shell: bash
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          status="$(curl -sSL -o /dev/null -w '%{http_code}' \
+            "https://registry.npmjs.org/tauri-plugin-background/${VERSION}")"
+          case "${status}" in
+            200)
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::tauri-plugin-background@${VERSION} is already published; skipping npm publish."
+              ;;
+            404)
+              echo "published=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::npm returned HTTP ${status} while checking ${VERSION}."
+              exit 1
+              ;;
+          esac
+
+      - name: Check whether the npm package already exists
+        if: ${{ steps.exists.outputs.published != 'true' }}
+        id: registration
+        shell: bash
+        run: |
+          set -euo pipefail
+          status="$(curl -sSL -o /dev/null -w '%{http_code}' \
+            "https://registry.npmjs.org/tauri-plugin-background")"
+          case "${status}" in
+            200)
+              echo "exists=true" >> "$GITHUB_OUTPUT"
+              ;;
+            404)
+              echo "exists=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::npm returned HTTP ${status} while checking the package."
+              exit 1
+              ;;
+          esac
+
+      - uses: pnpm/action-setup@v4
+        if: ${{ steps.exists.outputs.published != 'true' }}
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        if: ${{ steps.exists.outputs.published != 'true' }}
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Upgrade npm for trusted publishing
+        if: ${{ steps.exists.outputs.published != 'true' }}
+        run: npm install --global 'npm@^11.5.1'
+
+      - name: Install, typecheck, and build the npm package
+        if: ${{ steps.exists.outputs.published != 'true' }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm build
+
+      - name: Attach repository metadata for provenance
+        if: ${{ steps.exists.outputs.published != 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('fs');
+          const path = 'package.json';
+          const pkg = JSON.parse(fs.readFileSync(path, 'utf8'));
+          pkg.repository = {
+            type: 'git',
+            url: `git+https://github.com/${process.env.GITHUB_REPOSITORY}.git`,
+            directory: '.',
+          };
+          fs.writeFileSync(path, `${JSON.stringify(pkg, null, 2)}\n`);
+          NODE
+
+      - name: Publish with bootstrap token
+        if: ${{ steps.exists.outputs.published != 'true' && steps.registration.outputs.exists != 'true' }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
+            echo "::error::The first npm publish requires NPM_TOKEN."
+            exit 1
+          fi
+          rc="${RUNNER_TEMP}/npmrc-token"
+          umask 077
+          printf '//registry.npmjs.org/:_authToken=%s\n' "${NODE_AUTH_TOKEN}" > "${rc}"
+          trap 'rm -f "${rc}"' EXIT
+          NPM_CONFIG_USERCONFIG="${rc}" npm publish --registry=https://registry.npmjs.org
+
+      - name: Publish with npm trusted publishing
+        if: ${{ steps.exists.outputs.published != 'true' && steps.registration.outputs.exists == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset NODE_AUTH_TOKEN NPM_TOKEN || true
+          rc="${RUNNER_TEMP}/npmrc-trusted"
+          : > "${rc}"
+          NPM_CONFIG_USERCONFIG="${rc}" npm publish --registry=https://registry.npmjs.org

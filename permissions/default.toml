@@ -1,0 +1,16 @@
+[default]
+description = "Default permissions for the background service manager"
+permissions = [
+  "allow-list",
+  "allow-status",
+  "allow-start",
+  "allow-stop",
+  "allow-restart",
+  "allow-logs",
+  "allow-metrics",
+  "allow-history",
+  "allow-state",
+  "allow-states",
+  "allow-shared-services",
+  "allow-shared-service",
+]

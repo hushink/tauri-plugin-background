@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>tauri-plugin-background</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      body {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 2rem;
+      }
+      h1 {
+        margin-bottom: 0.25rem;
+      }
+      .hint {
+        color: #777;
+        margin-top: 0;
+      }
+      button {
+        margin-right: 0.4rem;
+        padding: 0.35rem 0.7rem;
+        border-radius: 6px;
+        border: 1px solid #999;
+        background: transparent;
+        cursor: pointer;
+      }
+      button:hover {
+        background: rgba(127, 127, 127, 0.15);
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+      }
+      li.service {
+        border: 1px solid rgba(127, 127, 127, 0.4);
+        border-radius: 10px;
+        padding: 0.9rem;
+        margin-bottom: 0.8rem;
+      }
+      .meta {
+        display: flex;
+        gap: 0.6rem;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .badge {
+        font-size: 0.8rem;
+        padding: 0.1rem 0.45rem;
+        border-radius: 999px;
+        background: rgba(127, 127, 127, 0.18);
+      }
+      .phase-running,
+      .health-healthy {
+        color: #1f9d55;
+      }
+      .phase-failed,
+      .health-unhealthy {
+        color: #d64545;
+      }
+      pre {
+        min-height: 10rem;
+        max-height: 20rem;
+        overflow: auto;
+        padding: 1rem;
+        border-radius: 10px;
+        background: #101014;
+        color: #e8e8e8;
+        font-size: 0.85rem;
+        white-space: pre-wrap;
+      }
+      .error {
+        color: #d64545;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>tauri-plugin-background</h1>
+    <p class="hint">
+      This page talks to the plugin through Tauri's global IPC API. It works for
+      any example app that points its <code>frontendDist</code> at this folder.
+    </p>
+
+    <button id="refresh">Refresh</button>
+    <p id="error" class="error"></p>
+
+    <ul id="services"></ul>
+
+    <h2>Logs</h2>
+    <pre id="logs"></pre>
+
+    <script>
+      const { invoke } = window.__TAURI__.core
+      const { listen } = window.__TAURI__.event
+
+      const servicesEl = document.getElementById('services')
+      const logsEl = document.getElementById('logs')
+      const errorEl = document.getElementById('error')
+      const logs = []
+
+      function appendLog(line) {
+        logs.push(line)
+        if (logs.length > 400) logs.splice(0, logs.length - 400)
+        logsEl.textContent = logs.join('\n')
+        logsEl.scrollTop = logsEl.scrollHeight
+      }
+
+      function reportError(error) {
+        errorEl.textContent = String(error)
+      }
+
+      async function refresh() {
+        try {
+          const services = await invoke('plugin:background|list')
+          render(services)
+          errorEl.textContent = ''
+        } catch (error) {
+          reportError(error)
+        }
+      }
+
+      async function call(command, id) {
+        try {
+          await invoke(`plugin:background|${command}`, { id })
+          await refresh()
+        } catch (error) {
+          reportError(error)
+        }
+      }
+
+      function render(services) {
+        servicesEl.replaceChildren()
+
+        for (const service of services) {
+          const item = document.createElement('li')
+          item.className = 'service'
+
+          const meta = document.createElement('div')
+          meta.className = 'meta'
+
+          const name = document.createElement('strong')
+          name.textContent = service.name
+
+          const id = document.createElement('code')
+          id.textContent = service.id
+
+          const phase = document.createElement('span')
+          phase.className = `badge phase-${service.phase}`
+          phase.textContent = service.phase
+
+          const health = document.createElement('span')
+          health.className = `badge health-${service.health}`
+          health.textContent = service.health
+
+          meta.append(name, id, phase, health)
+
+          if (service.pid) {
+            const pid = document.createElement('span')
+            pid.className = 'badge'
+            pid.textContent = `pid ${service.pid}`
+            meta.append(pid)
+          }
+
+          const actions = document.createElement('div')
+          for (const [label, command] of [
+            ['Start', 'start'],
+            ['Stop', 'stop'],
+            ['Restart', 'restart'],
+            ['Kill', 'kill']
+          ]) {
+            const button = document.createElement('button')
+            button.textContent = label
+            button.addEventListener('click', () => call(command, service.id))
+            actions.append(button)
+          }
+
+          item.append(meta, actions)
+          servicesEl.append(item)
+        }
+
+        if (services.length === 0) {
+          servicesEl.textContent = 'No services registered.'
+        }
+      }
+
+      document.getElementById('refresh').addEventListener('click', refresh)
+
+      window.addEventListener('DOMContentLoaded', async () => {
+        try {
+          await listen('background://status', () => refresh())
+          await listen('background://log', (event) => {
+            const payload = event.payload
+            if (payload.line) {
+              appendLog(`[${payload.id}] ${payload.stream}: ${payload.line}`)
+            } else if (payload.dropped) {
+              appendLog(`[${payload.id}] dropped ${payload.dropped} log lines`)
+            }
+          })
+        } catch (error) {
+          reportError(error)
+        }
+
+        await refresh()
+      })
+    </script>
+  </body>
+</html>

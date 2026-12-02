@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-states"
+description = "Enables the states command without any pre-configured scope."
+commands.allow = ["states"]
+
+[[permission]]
+identifier = "deny-states"
+description = "Denies the states command without any pre-configured scope."
+commands.deny = ["states"]

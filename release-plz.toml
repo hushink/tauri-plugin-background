@@ -1,0 +1,10 @@
+[workspace]
+release_always = true
+changelog_update = true
+publish = true
+publish_timeout = "45m"
+git_tag_enable = true
+git_release_enable = true
+git_tag_name = "v{{ version }}"
+git_release_name = "v{{ version }}"
+semver_check = true
