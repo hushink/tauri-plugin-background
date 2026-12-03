@@ -1,9 +1,7 @@
 name: Release-plz
 
 on:
-  push:
-    branches:
-      - "**"
+  # 发布流程暂时只允许手动触发，避免 push main 后自动发布。
   workflow_dispatch:
 
 permissions:
